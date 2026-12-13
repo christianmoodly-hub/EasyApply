@@ -34,8 +34,8 @@ export function PackageFormModal() {
   useEffect(() => {
     if (!form) return
     const line = form.lineId ? lines.find((item) => item.lineId === form.lineId) : undefined
-    setName(line?.applicantName ?? '')
-    setDetail(line?.detail ?? '')
+    setName(line?.applicantName ?? form.prefill?.applicantName ?? '')
+    setDetail(line?.detail ?? form.prefill?.detail ?? '')
     setCvDetails(line?.cvDetails ?? {})
     setStep(0)
     const next: Record<string, File | undefined> = {}

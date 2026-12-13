@@ -1,12 +1,15 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { getAuth, type Auth } from 'firebase/auth'
 import { getFirestore, type Firestore } from 'firebase/firestore'
+import { getFunctions, type Functions } from 'firebase/functions'
 import { getStorage, type FirebaseStorage } from 'firebase/storage'
 
 type Services = {
+  app: FirebaseApp
   auth: Auth
   db: Firestore
   storage: FirebaseStorage
+  functions: Functions
 }
 
 let services: Services | null = null
@@ -30,9 +33,11 @@ export function getFirebase(): Services {
   }
   const app: FirebaseApp = initializeApp(config)
   services = {
+    app,
     auth: getAuth(app),
     db: getFirestore(app),
     storage: getStorage(app),
+    functions: getFunctions(app),
   }
   return services
 }

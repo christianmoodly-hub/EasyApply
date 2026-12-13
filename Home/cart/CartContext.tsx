@@ -8,6 +8,7 @@ const STORAGE_KEY = 'applyready-cart'
 type FormRequest = {
   packageId: PackageId
   lineId?: string
+  prefill?: { detail?: string; applicantName?: string }
 }
 
 type CartContextValue = {
@@ -18,7 +19,7 @@ type CartContextValue = {
   form: FormRequest | null
   openCart: () => void
   closeCart: () => void
-  openForm: (packageId: PackageId, lineId?: string) => void
+  openForm: (packageId: PackageId, lineId?: string, prefill?: { detail?: string; applicantName?: string }) => void
   closeForm: () => void
   upsertLine: (line: CartLine) => void
   removeLine: (lineId: string) => void
@@ -76,8 +77,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const openCart = useCallback(() => setCartOpen(true), [])
   const closeCart = useCallback(() => setCartOpen(false), [])
-  const openForm = useCallback((packageId: PackageId, lineId?: string) => {
-    setForm({ packageId, lineId })
+  const openForm = useCallback((packageId: PackageId, lineId?: string, prefill?: { detail?: string; applicantName?: string }) => {
+    setForm({ packageId, lineId, prefill })
   }, [])
   const closeForm = useCallback(() => setForm(null), [])
 

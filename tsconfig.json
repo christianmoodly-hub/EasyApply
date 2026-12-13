@@ -10,5 +10,5 @@
     "noEmit": true,
     "isolatedModules": true
   },
-  "include": ["src", "Home", "vite.config.ts"]
+  "include": ["src", "Home", "journey", "tests", "vite.config.ts"]
 }

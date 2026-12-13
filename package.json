@@ -6,21 +6,27 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run journey",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-easyapply \"vitest run tests/rules.test.ts\"",
+    "catalogue:check": "vite-node scripts/import-catalogue.ts",
     "deploy": "npm run build && firebase deploy --only hosting,firestore:rules,storage"
   },
   "dependencies": {
     "firebase": "^13.4.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@tailwindcss/vite": "^4.1.17",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "tailwindcss": "^4.1.17",
     "typescript": "^5.9.3",
-    "vite": "^7.2.4"
+    "vite": "^7.2.4",
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

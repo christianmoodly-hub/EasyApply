@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { Logo, logoSvgMarkup } from './components/Logo'
 import { CvIllustration } from './components/CvIllustration'
 import { TikTokIcon } from './components/TikTokIcon'
-import { PackageFormModal } from './components/PackageFormModal'
-import { CartDrawer } from './components/CartDrawer'
 import { useCart } from './cart/CartContext'
 import { cvPackages, universityPackages } from './data/packages'
 
@@ -101,6 +100,13 @@ export default function Home(props: Props) {
               >
                 See all prices
               </a>
+              <Link
+                to="/journey"
+                className="link-nudge rise mt-2 inline-flex min-h-12 items-center text-base font-bold text-amber underline decoration-2 underline-offset-4"
+                style={{ animationDelay: '600ms' }}
+              >
+                Finished matric? Start here
+              </Link>
             </div>
 
             <div className="float-soft hidden lg:block">
@@ -253,6 +259,11 @@ export default function Home(props: Props) {
               Tired of asking your family for help, or paying R30 at an internet cafe to do your applications?
             </h2>
 
+            <Link to="/journey" className="lift mt-8 flex min-h-16 items-center bg-navy px-5 text-2xl font-bold text-amber">
+              Finished matric? Start here
+            </Link>
+            <p className="mt-3 text-base font-medium">The guided journey is free. The packages below are only if you want ApplyReady to submit an application for you.</p>
+
             <p className="mt-8 rounded-[var(--radius-block)] bg-navy p-5 text-xl font-bold leading-snug text-offwhite sm:p-7 sm:text-2xl">
               ApplyReady does university applications for you.{' '}
               <span className="text-amber">From R20 per application.</span>
@@ -372,8 +383,6 @@ export default function Home(props: Props) {
         </button>
       )}
 
-      <PackageFormModal />
-      <CartDrawer phoneDisplay={phoneDisplay} />
     </div>
   )
 }

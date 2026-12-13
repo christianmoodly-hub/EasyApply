@@ -14,5 +14,29 @@ service cloud.firestore {
       allow read: if request.auth != null && resource.data.uid == request.auth.uid;
       allow update, delete: if false;
     }
+
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    match /institutions/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /programmes/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /bursaries/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /occupations/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
   }
 }
