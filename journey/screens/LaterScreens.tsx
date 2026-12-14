@@ -3,7 +3,6 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 
 import { useCart } from '../../Home/cart/CartContext'
 import type { PackageId } from '../../Home/data/packages'
-import { deleteMyAccount } from '../auth'
 import { loadCatalogue } from '../catalogue/load'
 import type { Bursary, Institution, Programme } from '../catalogue/types'
 import { distanceKm, formatDistanceKm, TOWNS } from '../geo'
@@ -31,8 +30,6 @@ function useReadyRedirect() {
 
 export function PassScreen() {
   const { profile, blocked } = useReadyRedirect()
-  const [message, setMessage] = useState('')
-  const [confirm, setConfirm] = useState(false)
   if (blocked || !profile?.marks) return blocked
   const report = assessPass(profile.marks.subjects)
   return (
@@ -62,17 +59,7 @@ export function PassScreen() {
       </ul>
       <p className="mt-4 text-sm">A condonation of up to 2% in one subject is applied by the exam body, not by this check.</p>
       <Link to="/journey/results" className="lift mt-6 flex min-h-12 items-center justify-center bg-amber font-bold text-navy">See courses</Link>
-      <ErrorNote>{message}</ErrorNote>
-      {confirm ? (
-        <JourneyButton
-          className="mt-6 bg-paper text-navy"
-          onClick={() => deleteMyAccount().catch(() => setMessage('Your account could not be deleted. Nothing was removed.'))}
-        >
-          Yes, delete my account, marks, and orders
-        </JourneyButton>
-      ) : (
-        <QuietButton className="mt-6" onClick={() => setConfirm(true)}>Delete my account</QuietButton>
-      )}
+      <Link to="/profile" className="mt-4 inline-flex min-h-12 items-center font-bold text-amber underline">Manage your profile</Link>
     </>
   )
 }

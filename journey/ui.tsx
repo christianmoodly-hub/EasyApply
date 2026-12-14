@@ -14,10 +14,15 @@ export function JourneyFrame({ children }: { children: ReactNode }) {
             <Logo className="h-9 w-9 shrink-0" />
             <span className="text-xs font-bold uppercase tracking-[var(--tracking-wordmark)] text-amber">ApplyReady</span>
           </Link>
-          <button type="button" onClick={openCart} className="lift inline-flex min-h-12 items-center gap-2 rounded-[var(--radius-block)] bg-amber px-4 text-sm font-bold text-navy">
-            Cart
-            <span className="inline-flex h-6 min-w-6 items-center justify-center bg-navy px-1 text-xs text-amber">{count}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <Link to="/profile" className="inline-flex min-h-12 items-center text-sm font-bold text-amber underline decoration-2 underline-offset-4">
+              Profile
+            </Link>
+            <button type="button" onClick={openCart} className="lift inline-flex min-h-12 items-center gap-2 rounded-[var(--radius-block)] bg-amber px-4 text-sm font-bold text-navy">
+              Cart
+              <span className="inline-flex h-6 min-w-6 items-center justify-center bg-navy px-1 text-xs text-amber">{count}</span>
+            </button>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-lg px-5 py-6">{children}</main>

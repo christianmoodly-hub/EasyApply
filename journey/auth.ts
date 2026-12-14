@@ -76,6 +76,11 @@ export async function signInEmail(email: string, password: string, create: boole
   else await signInWithEmailAndPassword(auth, trimmed, password)
 }
 
+export async function signOutAccount() {
+  const { auth } = getFirebase()
+  await signOut(auth)
+}
+
 export async function deleteMyAccount() {
   const { auth, functions } = getFirebase()
   const call = httpsCallable(functions, 'deleteAccount')

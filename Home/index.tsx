@@ -48,14 +48,19 @@ export default function Home(props: Props) {
               ApplyReady
             </span>
           </a>
-          <button
-            type="button"
-            onClick={openCart}
-            className="lift inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-[var(--radius-block)] bg-amber px-4 text-sm font-bold text-navy hover:bg-amber-dark"
-          >
-            Cart
-            <span className="inline-flex h-6 min-w-6 items-center justify-center bg-navy px-1 text-xs text-amber">{count}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <Link to="/profile" className="inline-flex min-h-12 items-center text-sm font-bold text-amber underline decoration-2 underline-offset-4">
+              Profile
+            </Link>
+            <button
+              type="button"
+              onClick={openCart}
+              className="lift inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-[var(--radius-block)] bg-amber px-4 text-sm font-bold text-navy hover:bg-amber-dark"
+            >
+              Cart
+              <span className="inline-flex h-6 min-w-6 items-center justify-center bg-navy px-1 text-xs text-amber">{count}</span>
+            </button>
+          </div>
         </div>
       </header>
 

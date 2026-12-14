@@ -14,6 +14,7 @@ export type SubjectMark = { code: string; percent: number }
 export type LearnerProfile = {
   audience: Audience
   dateOfBirth: string
+  displayName?: string
   stage?: Stage
   consent?: {
     privacyNoticeVersion: string
@@ -60,6 +61,7 @@ export function parseProfile(data: DocumentData | undefined): LearnerProfile | n
   const profile: LearnerProfile = {
     audience: data.audience === 'university-student' || data.audience === 'job-seeker' ? data.audience : 'school-leaver',
     dateOfBirth: text(data.dateOfBirth),
+    displayName: text(data.displayName) || undefined,
   }
   if (data.stage === 'grade11' || data.stage === 'waiting' || data.stage === 'final' || data.stage === 'upgrading') {
     profile.stage = data.stage
