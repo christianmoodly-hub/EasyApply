@@ -4,7 +4,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ref, uploadBytes } from 'firebase/storage'
 
 import { getFirebase } from '../../Home/lib/firebase'
-import { authMessage, signInEmail, signInGoogle } from '../auth'
+import { authMessage, readStatement, signInEmail, signInGoogle } from '../auth'
 import { isUnder18, marksForStage, nextPath, PRIVACY_VERSION, saveProfile, type Stage } from '../profile'
 import { NSC_SUBJECTS, subjectName } from '../subjects'
 import { useLearner } from '../useLearner'
@@ -224,12 +224,16 @@ export function MarksScreen() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [rows, setRows] = useState<{ code: string; percent: string }[]>([])
+  const [hydrated, setHydrated] = useState(false)
   useEffect(() => {
-    if (!profile?.marks || rows.length > 0) return
+    if (!profile?.marks || hydrated) return
     setRows(profile.marks.subjects.map((item) => ({ code: item.code, percent: String(item.percent) })))
-  }, [profile, rows.length])
+    setHydrated(true)
+  }, [profile, hydrated])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [reading, setReading] = useState(false)
+  const [fromStatement, setFromStatement] = useState(false)
   const waiting = Wait({ ready, error })
   if (waiting) return waiting
   if (!user || !profile?.stage || !profile.consent) return <Navigate to={nextPath(profile)} replace />
@@ -249,7 +253,13 @@ export function MarksScreen() {
     try {
       const spec = marksForStage(profile.stage)
       await saveProfile(user.uid, {
-        marks: { kind: spec.kind, provisional: spec.provisional, subjects, updatedAt: new Date().toISOString() },
+        marks: {
+          kind: spec.kind,
+          provisional: spec.provisional,
+          subjects,
+          statementName: profile.marks?.statementName,
+          updatedAt: new Date().toISOString(),
+        },
       })
       navigate('/journey/pass')
     } catch {
@@ -265,13 +275,37 @@ export function MarksScreen() {
       setMessage('That file is larger than 10 MB.')
       return
     }
+    setReading(true)
+    setMessage('Uploading and reading your statement…')
+    setFromStatement(false)
+    const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80) || 'statement'
+    const path = `users/${user.uid}/statements/${safe}`
     try {
       const { storage } = getFirebase()
-      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80) || 'statement'
-      await uploadBytes(ref(storage, `users/${user.uid}/statements/${safe}`), file)
-      await saveProfile(user.uid, { marks: { ...(profile?.marks ?? { kind: kind.kind, provisional: kind.provisional, subjects: [] }), statementName: file.name } })
+      await uploadBytes(ref(storage, path), file)
+      await saveProfile(user.uid, {
+        marks: {
+          ...(profile?.marks ?? { kind: kind.kind, provisional: kind.provisional, subjects: [] }),
+          statementName: file.name,
+        },
+      })
     } catch {
+      setReading(false)
       setMessage('The file could not be saved. You can still type your marks.')
+      return
+    }
+    try {
+      const draft = await readStatement(path)
+      if (draft.subjects.length > 0) {
+        setRows(draft.subjects.map((item) => ({ code: item.code, percent: String(item.percent) })))
+        setFromStatement(true)
+        setHydrated(true)
+      }
+      setMessage(draft.note || 'Check every subject and mark, then save.')
+    } catch {
+      setMessage('We could not read that file. You can still type your marks, then save.')
+    } finally {
+      setReading(false)
     }
   }
 
@@ -280,6 +314,23 @@ export function MarksScreen() {
       <h1 className="text-4xl font-bold leading-tight">{kind.label}</h1>
       {kind.provisional && <p className="mt-4 rounded-[var(--radius-block)] bg-amber p-4 font-bold text-navy">These are provisional. They are not a final NSC result.</p>}
       <p className="mt-4 text-lg">Add every subject you wrote, including Life Orientation and your languages. Seven subjects are needed for a pass check.</p>
+      <label className="mt-6 block text-sm font-bold">Statement or report
+        <input
+          className="mt-2 block w-full text-sm"
+          type="file"
+          accept=".pdf,image/*"
+          disabled={reading || busy}
+          onChange={(event) => onFile(event.target.files?.[0])}
+        />
+      </label>
+      <p className="mt-2 text-sm">
+        Upload a PDF or photo and we will try to fill the subjects for you. Nothing is saved for the pass check until you confirm the marks and tap Save marks.
+      </p>
+      {fromStatement && (
+        <p className="mt-4 rounded-[var(--radius-block)] bg-amber p-4 font-bold text-navy">
+          Draft from your statement. Check each mark before you save.
+        </p>
+      )}
       <label className="mt-6 block text-sm font-bold">Find a subject
         <input className={fieldClass} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Start typing, such as Mathematics" />
       </label>
@@ -310,12 +361,10 @@ export function MarksScreen() {
           </li>
         ))}
       </ul>
-      <label className="mt-6 block text-sm font-bold">Statement or report, if you have it
-        <input className="mt-2 block w-full text-sm" type="file" accept=".pdf,image/*" onChange={(event) => onFile(event.target.files?.[0])} />
-      </label>
-      <p className="mt-2 text-sm">The file is stored for you. Marks are used only from what you type and confirm.</p>
       <ErrorNote>{message}</ErrorNote>
-      <JourneyButton className="mt-6" disabled={busy}>{busy ? 'Saving…' : 'Save marks'}</JourneyButton>
+      <JourneyButton className="mt-6" disabled={busy || reading}>
+        {reading ? 'Reading statement…' : busy ? 'Saving…' : 'Save marks'}
+      </JourneyButton>
     </form>
   )
 }

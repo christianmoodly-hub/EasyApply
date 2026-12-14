@@ -3,6 +3,7 @@ const { initializeApp } = require('firebase-admin/app')
 const { getFirestore } = require('firebase-admin/firestore')
 const { getStorage } = require('firebase-admin/storage')
 const { getAuth } = require('firebase-admin/auth')
+const { readStatementHandler } = require('./readStatement')
 
 initializeApp()
 
@@ -35,3 +36,11 @@ exports.deleteAccount = onCall(async (request) => {
   await getAuth().deleteUser(uid)
   return { deleted: true }
 })
+
+exports.readStatement = onCall(
+  {
+    timeoutSeconds: 120,
+    memory: '512MiB',
+  },
+  readStatementHandler,
+)

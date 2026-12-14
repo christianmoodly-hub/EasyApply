@@ -10,6 +10,6 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['journey/**/*.test.ts', 'tests/**/*.test.ts'],
+    include: ['journey/**/*.test.ts', 'tests/**/*.test.ts', 'functions/**/*.test.ts'],
   },
 })

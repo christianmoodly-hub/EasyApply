@@ -87,3 +87,16 @@ export async function deleteMyAccount() {
   await call({})
   await signOut(auth).catch(() => undefined)
 }
+
+export type StatementDraft = {
+  subjects: { code: string; name: string; percent: number }[]
+  unmatched: string[]
+  note: string
+}
+
+export async function readStatement(path: string) {
+  const { functions } = getFirebase()
+  const call = httpsCallable<{ path: string }, StatementDraft>(functions, 'readStatement')
+  const result = await call({ path })
+  return result.data
+}
