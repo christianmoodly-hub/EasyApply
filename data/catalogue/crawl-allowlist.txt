@@ -1,0 +1,4 @@
+# Official bursary pages for the monthly refresh. Drafts are not published.
+# Run once a month: npm run catalogue:refresh
+# Closing dates on institution application pages: npm run catalogue:refresh -- --dates
+https://www.nsfas.org.za/

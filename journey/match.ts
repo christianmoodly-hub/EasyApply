@@ -1,6 +1,6 @@
-import type { Programme, ScoringMethod } from './catalogue/types'
+import type { Career, MinimumBand, Programme, ScoringMethod } from './catalogue/types'
 import type { AdmissionPath } from './catalogue/paths'
-import { assessPass, band, type BandId, type MarkInput } from './nscPass'
+import { assessPass, band, type BandId, type BandStatus, type MarkInput } from './nscPass'
 import { getSubject, subjectName } from './subjects'
 
 export type MatchStatus = 'meets' | 'close' | 'short' | 'unchecked'
@@ -114,13 +114,45 @@ function judgePath(rows: Scored[], path: AdmissionPath): MatchResult {
   }
 }
 
-const LEVEL_BAND: Record<Programme['level'], BandId> = {
+const LEVEL_BAND: Partial<Record<Programme['level'], BandId>> = {
   'higher-certificate': 'higher-certificate',
   diploma: 'diploma',
   bachelor: 'bachelor',
 }
 
+const NCV_SUMMARY = 'The published minimum is a Grade 9 certificate or an NQF level 1 qualification. A college can add its own requirements. Places are limited. This is not an offer.'
+const N4_SUMMARY = 'The published minimum for N4 Business or Engineering Studies is Grade 12 or NC(V) Level 4. A college can add its own requirements. Places are limited. This is not an offer.'
+
+export function todayISO(date = new Date()) {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
 export function matchProgramme(programme: Programme, marks: MarkInput[]): MatchResult {
+  if (programme.scoringMethod === 'ncv') {
+    return { status: 'meets', score: null, summary: NCV_SUMMARY, gaps: [], nextSteps: [] }
+  }
+  if (programme.scoringMethod === 'report191') {
+    const nsc = band(assessPass(marks), 'nsc')
+    if (nsc.status === 'meets') return { status: 'meets', score: null, summary: N4_SUMMARY, gaps: [], nextSteps: [] }
+    if (nsc.status === 'close' || nsc.status === 'incomplete') {
+      return {
+        status: 'close',
+        score: null,
+        summary: nsc.status === 'incomplete' ? 'Add the rest of your subjects. N4 study asks for Grade 12 or NC(V) Level 4.' : 'You are close to the Grade 12 minimum published for N4 study.',
+        gaps: nsc.gaps,
+        nextSteps: nsc.nextSteps,
+      }
+    }
+    return {
+      status: 'short',
+      score: null,
+      summary: 'N4 Business or Engineering Studies asks for Grade 12 or NC(V) Level 4. These marks do not meet the NSC mark rules yet.',
+      gaps: nsc.gaps,
+      nextSteps: nsc.nextSteps,
+    }
+  }
   if (programme.scoringMethod === 'unchecked' || programme.paths.length === 0) {
     return {
       status: 'unchecked',
@@ -143,7 +175,9 @@ export function matchProgramme(programme: Programme, marks: MarkInput[]): MatchR
     const result = judgePath(rows, path)
     if (rank[result.status] > rank[best.status]) best = result
   }
-  const national = band(assessPass(marks), LEVEL_BAND[programme.level])
+  const levelBand = LEVEL_BAND[programme.level]
+  if (!levelBand) return best
+  const national = band(assessPass(marks), levelBand)
   if (national.status === 'meets' || best.status === 'short' || best.status === 'unchecked') return best
   const close = national.status === 'close' && (best.status === 'meets' || best.status === 'close')
   return {
@@ -160,4 +194,48 @@ export function matchProgramme(programme: Programme, marks: MarkInput[]): MatchR
 export function isClosed(closingDate: string | null, today: string) {
   if (!closingDate) return false
   return closingDate < today
+}
+
+export type CareerGroupId = 'bachelor' | 'diploma' | 'higher-certificate' | 'college'
+
+export type CareerGroup = {
+  id: CareerGroupId
+  title: string
+  status: BandStatus | 'available'
+  summary: string
+  gaps: string[]
+  nextSteps: string[]
+  careers: Career[]
+}
+
+const GROUP_BAND: Record<Exclude<CareerGroupId, 'college'>, MinimumBand> = {
+  bachelor: 'bachelor',
+  diploma: 'diploma',
+  'higher-certificate': 'higher-certificate',
+}
+
+export function groupCareers(careers: Career[], marks: MarkInput[]): CareerGroup[] {
+  const report = assessPass(marks)
+  const groups: CareerGroup[] = (Object.keys(GROUP_BAND) as Exclude<CareerGroupId, 'college'>[]).map((id) => {
+    const result = band(report, id)
+    return {
+      id,
+      title: result.title,
+      status: result.status,
+      summary: result.summary,
+      gaps: result.gaps,
+      nextSteps: result.nextSteps,
+      careers: careers.filter((item) => item.minimumBand === GROUP_BAND[id]),
+    }
+  })
+  groups.push({
+    id: 'college',
+    title: 'College programmes',
+    status: 'available',
+    summary: 'Public TVET colleges offer these routes. NC(V) publishes a Grade 9 minimum. N4 publishes a Grade 12 minimum. A college can add its own requirements. This is not an offer.',
+    gaps: [],
+    nextSteps: [],
+    careers: careers.filter((item) => item.minimumBand === 'grade-9' || item.minimumBand === 'nsc'),
+  })
+  return groups
 }

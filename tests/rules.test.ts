@@ -37,6 +37,11 @@ describe('security rules', () => {
     await assertSucceeds(getDoc(doc(alice, 'institutions/uj')))
     await assertFails(setDoc(doc(alice, 'programmes/one'), { name: 'Invented' }))
     await assertFails(setDoc(doc(alice, 'bursaries/one'), { title: 'Invented' }))
+    await assertFails(setDoc(doc(alice, 'careers/one'), { name: 'Invented' }))
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'careers/accountant'), { name: 'Accountant' })
+    })
+    await assertSucceeds(getDoc(doc(alice, 'careers/accountant')))
   })
 
   it('keeps orders create-only for the signed-in person', async () => {

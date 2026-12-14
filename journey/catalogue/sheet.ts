@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import type { CareerDomain } from '../questionnaires/domains'
 import { parsePaths } from './paths'
-import type { Bursary, Institution, InstitutionType, LateApplication, Programme, QualificationLevel, ScoringMethod } from './types'
+import type { AdmissionRule, Bursary, Career, Institution, InstitutionType, LateApplication, LocationPin, MinimumBand, Programme, QualificationLevel, ScoringMethod } from './types'
+
+const DOMAINS = new Set<CareerDomain>(['stem', 'health', 'business', 'education', 'creative', 'trades', 'agriculture', 'law_security', 'services', 'digital'])
+const BANDS = new Set<MinimumBand>(['bachelor', 'diploma', 'higher-certificate', 'grade-9', 'nsc'])
 
 export function parseCsv(text: string) {
   const rows: string[][] = []
@@ -59,7 +63,24 @@ function numberOrNull(value: string) {
   return number
 }
 
-export function cataloguesFromCsv(institutionsCsv: string, programmesCsv: string, bursariesCsv: string) {
+function splitList(value: string, separator: string) {
+  if (!value) return []
+  return value.split(separator).map((item) => item.trim()).filter(Boolean)
+}
+
+function pin(value: string): LocationPin | null {
+  if (!value) return null
+  if (value === 'town' || value === 'published') return value
+  throw new Error(`Unknown pin "${value}". Use town or published.`)
+}
+
+export function cataloguesFromCsv(
+  institutionsCsv: string,
+  programmesCsv: string,
+  bursariesCsv: string,
+  careersCsv = '',
+  rulesCsv = '',
+) {
   const institutionRows = parseCsv(institutionsCsv)
   const institutions = new Map<string, Institution>()
   for (const row of institutionRows) {
@@ -90,14 +111,56 @@ export function cataloguesFromCsv(institutionsCsv: string, programmesCsv: string
       province: row.province,
       latitude: numberOrNull(row.latitude),
       longitude: numberOrNull(row.longitude),
+      pin: pin(row.pin ?? ''),
     })
   }
+
+  const rules = new Map<string, AdmissionRule>()
+  if (rulesCsv.trim()) {
+    for (const row of parseCsv(rulesCsv)) {
+      required(row, ['id', 'scoringMethod', 'sourceUrl', 'verifiedOn'])
+      rules.set(row.id, {
+        id: row.id,
+        scoringMethod: row.scoringMethod as ScoringMethod,
+        paths: parsePaths(row.paths ?? ''),
+        sourceUrl: row.sourceUrl,
+        verifiedOn: row.verifiedOn,
+        note: row.note ?? '',
+      })
+    }
+  }
+
+  const careers: Career[] = careersCsv.trim()
+    ? parseCsv(careersCsv).map((row) => {
+        required(row, ['id', 'name', 'minimumBand', 'field', 'summary', 'sourceUrl', 'verifiedOn'])
+        if (!BANDS.has(row.minimumBand as MinimumBand)) throw new Error(`${row.id} has an unknown minimum band.`)
+        if (!DOMAINS.has(row.field as CareerDomain)) throw new Error(`${row.id} has an unknown field.`)
+        return {
+          id: row.id,
+          name: row.name,
+          minimumBand: row.minimumBand as MinimumBand,
+          field: row.field as CareerDomain,
+          summary: row.summary,
+          sourceUrl: row.sourceUrl,
+          verifiedOn: row.verifiedOn,
+        }
+      })
+    : []
+  const careerIds = new Set(careers.map((item) => item.id))
 
   const programmes: Programme[] = parseCsv(programmesCsv).map((row) => {
     required(row, ['id', 'institutionId', 'campusId', 'name', 'level', 'field', 'scoringMethod', 'sourceUrl', 'verifiedOn', 'documentsNote'])
     if (!institutions.has(row.institutionId)) throw new Error(`${row.id} uses an unknown institution.`)
     const institution = institutions.get(row.institutionId)
     if (!institution?.campuses.some((campus) => campus.id === row.campusId)) throw new Error(`${row.id} uses an unknown campus.`)
+    const linked = splitList(row.careerIds ?? '', ';')
+    for (const id of linked) {
+      if (careerIds.size > 0 && !careerIds.has(id)) throw new Error(`${row.id} uses an unknown career ${id}.`)
+    }
+    const rule = row.rulesId ? rules.get(row.rulesId) : undefined
+    if (row.rulesId && !rule) throw new Error(`${row.id} uses an unknown admission rule.`)
+    const scoringMethod = (rule?.scoringMethod ?? row.scoringMethod) as ScoringMethod
+    const paths = row.paths ? parsePaths(row.paths) : (rule?.paths ?? [])
     return {
       id: row.id,
       institutionId: row.institutionId,
@@ -105,10 +168,12 @@ export function cataloguesFromCsv(institutionsCsv: string, programmesCsv: string
       name: row.name,
       level: row.level as QualificationLevel,
       field: row.field,
-      occupationCodes: row.occupationCodes ? row.occupationCodes.split(';').filter(Boolean) : [],
-      scoringMethod: row.scoringMethod as ScoringMethod,
-      paths: parsePaths(row.paths),
-      extraTests: row.extraTests ? row.extraTests.split(';').filter(Boolean) : [],
+      occupationCodes: splitList(row.occupationCodes ?? '', ';'),
+      careerIds: linked,
+      rulesId: row.rulesId || null,
+      scoringMethod,
+      paths,
+      extraTests: splitList(row.extraTests ?? '', ';'),
       closingDate: row.closingDate || null,
       sourceUrl: row.sourceUrl,
       verifiedOn: row.verifiedOn,
@@ -125,14 +190,15 @@ export function cataloguesFromCsv(institutionsCsv: string, programmesCsv: string
       sponsor: row.sponsor,
       closingDate: row.closingDate || null,
       open: row.open === 'true',
-      facts: row.facts ? row.facts.split('|').map((fact) => fact.trim()).filter(Boolean) : [],
+      facts: splitList(row.facts ?? '', '|'),
       sourceUrl: row.sourceUrl,
       verifiedOn: row.verifiedOn,
       applicationUrl: row.applicationUrl,
+      provinces: splitList(row.provinces ?? '', ';'),
     }
   })
 
-  return { institutions: [...institutions.values()], programmes, bursaries }
+  return { institutions: [...institutions.values()], programmes, bursaries, careers, rules: [...rules.values()] }
 }
 
 export function catalogueDir() {
@@ -140,9 +206,6 @@ export function catalogueDir() {
 }
 
 export function readCatalogue(dir = catalogueDir()) {
-  return cataloguesFromCsv(
-    readFileSync(`${dir}/institutions.csv`, 'utf8'),
-    readFileSync(`${dir}/programmes.csv`, 'utf8'),
-    readFileSync(`${dir}/bursaries.csv`, 'utf8'),
-  )
+  const read = (name: string) => readFileSync(`${dir}/${name}`, 'utf8')
+  return cataloguesFromCsv(read('institutions.csv'), read('programmes.csv'), read('bursaries.csv'), read('careers.csv'), read('rules.csv'))
 }

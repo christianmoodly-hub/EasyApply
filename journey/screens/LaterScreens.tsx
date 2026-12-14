@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 
 import { useCart } from '../../Home/cart/CartContext'
-import type { PackageId } from '../../Home/data/packages'
 import { loadCatalogue } from '../catalogue/load'
 import type { Bursary, Institution, Programme } from '../catalogue/types'
-import { distanceKm, formatDistanceKm, TOWNS } from '../geo'
-import { isClosed, matchProgramme, type MatchStatus } from '../match'
+import { applyChoice } from '../applyChoice'
+import { TOWNS } from '../geo'
+import { isClosed, matchProgramme, todayISO, type MatchStatus } from '../match'
+import { distanceSentence, inRange, placeCampus } from '../options'
 import { assessPass, NSC_SOURCES } from '../nscPass'
 import { explainField } from '../questionnaires/scoring'
 import { ABOUT_QUESTIONS, careerChoice, jobFit } from '../questionnaires/questions'
@@ -14,8 +15,6 @@ import { combineScores, scoreAnswers } from '../questionnaires/scoring'
 import { isUnder18, nextPath, saveProfile, type PlanStatus } from '../profile'
 import { useLearner } from '../useLearner'
 import { ErrorNote, JourneyButton, QuietButton } from '../ui'
-
-const TODAY = '2026-12-13'
 
 function useReadyRedirect() {
   const learner = useLearner()
@@ -58,7 +57,7 @@ export function PassScreen() {
         ))}
       </ul>
       <p className="mt-4 text-sm">A condonation of up to 2% in one subject is applied by the exam body, not by this check.</p>
-      <Link to="/journey/results" className="lift mt-6 flex min-h-12 items-center justify-center bg-amber font-bold text-navy">See courses</Link>
+      <Link to="/journey/options" className="lift mt-6 flex min-h-12 items-center justify-center bg-amber font-bold text-navy">See your options</Link>
       <Link to="/profile" className="mt-4 inline-flex min-h-12 items-center font-bold text-amber underline">Manage your profile</Link>
     </>
   )
@@ -122,7 +121,7 @@ export function ResultsScreen() {
           <ul className="mt-3 space-y-3">
             {(grouped.get(status) ?? []).map(({ programme, result }) => {
               const institution = institutions.find((item) => item.id === programme.institutionId)
-              const closed = isClosed(programme.closingDate, TODAY)
+              const closed = isClosed(programme.closingDate, todayISO())
               const why = scores ? explainField(programme.field, scores) : ''
               return (
                 <li key={programme.id} className="rounded-[var(--radius-block)] bg-navy-raised p-4">
@@ -164,7 +163,7 @@ export function AboutScreen() {
     setAnswers(next)
     if (step + 1 >= ABOUT_QUESTIONS.length) {
       await saveProfile(uid, { questionnaire: { answers: next, skipped: false } })
-      navigate('/journey/shortlist')
+      navigate('/journey/options')
       return
     }
     setStep(step + 1)
@@ -187,7 +186,7 @@ export function AboutScreen() {
         className="mt-6"
         onClick={async () => {
           await saveProfile(uid, { questionnaire: { answers, skipped: true } })
-          navigate('/journey/results')
+          navigate('/journey/options')
         }}
       >
         Skip for now
@@ -294,14 +293,13 @@ export function PlacesScreen() {
         {chosen.map((programme) => {
           const institution = institutions.find((item) => item.id === programme.institutionId)
           const campus = institution?.campuses.find((item) => item.id === programme.campusId)
-          const point = campusPoint(campus)
-          const distance = institution?.type === 'distance' || !origin || !point ? null : distanceKm(origin, point)
-          if (institution?.type !== 'distance' && distance != null && distance > range) return null
+          const placed = placeCampus(campus, institution, origin)
+          if (!inRange(placed, range, Boolean(origin))) return null
           return (
             <li key={programme.id} className="rounded-[var(--radius-block)] bg-navy-raised p-4">
               <h2 className="font-bold">{programme.name}</h2>
               <p className="text-sm">{institution?.name} · {campus?.name}{campus?.town ? `, ${campus.town}` : ''}</p>
-              <p className="mt-2 text-sm">{institution?.type === 'distance' ? 'Distance learning' : origin ? `${formatDistanceKm(distance)} from ${origin.town ?? 'you'}. This uses the town centre when a campus pin is not in the sheet.` : 'Choose a town to see distance.'}</p>
+              <p className="mt-2 text-sm">{distanceSentence(placed, origin)}</p>
             </li>
           )
         })}
@@ -309,12 +307,6 @@ export function PlacesScreen() {
       <Link to="/journey/funding" className="lift mt-8 flex min-h-12 items-center justify-center bg-amber font-bold text-navy">Look at funding</Link>
     </>
   )
-}
-
-function campusPoint(campus: Institution['campuses'][number] | undefined) {
-  if (campus?.latitude != null && campus.longitude != null) return { latitude: campus.latitude, longitude: campus.longitude }
-  const town = TOWNS.find((item) => item.name === campus?.town)
-  return town ? { latitude: town.latitude, longitude: town.longitude } : null
 }
 
 export function FundingScreen() {
@@ -348,7 +340,7 @@ export function FundingScreen() {
         {visible.map((item) => (
           <li key={item.id} className="rounded-[var(--radius-block)] bg-navy-raised p-4">
             <h2 className="font-bold">{item.title}</h2>
-            <p className="text-sm">{item.sponsor} · {item.open ? 'Open' : 'Closed'}{item.closingDate ? ` · closes ${item.closingDate}` : ''}</p>
+            <p className="text-sm">{item.sponsor} · {item.open ? 'Open' : 'Closed'}{item.closingDate ? ` · closes ${item.closingDate}` : ''}{item.provinces?.length ? ` · ${item.provinces.join(', ')}` : ' · National'}</p>
             {item.facts.map((fact) => <p key={fact} className="mt-2 text-sm">{fact}</p>)}
             <a className="mt-2 inline-flex min-h-12 items-center underline" href={item.applicationUrl}>Source</a>
           </li>
@@ -379,6 +371,7 @@ export function PlanScreen() {
   if (blocked || !user || !profile) return blocked
   const uid = user.uid
   const currentPlan = profile.plan
+  const savedIds = profile.shortlist ?? []
 
   function status(id: string): PlanStatus {
     return currentPlan?.[id] ?? 'todo'
@@ -389,12 +382,8 @@ export function PlanScreen() {
   }
 
   function applyForMe() {
-    const lines = saved.slice(0, 5).map((item) => {
-      const institution = institutions.find((entry) => entry.id === item.institutionId)
-      return `${institution?.name ?? 'Institution'} — ${item.name}`
-    })
-    const packageId: PackageId = lines.length <= 1 ? 'uni-1' : 'uni-5'
-    openForm(packageId, undefined, { detail: lines.join('\n') })
+    const choice = applyChoice(saved, institutions, savedIds)
+    openForm(choice.packageId, undefined, { detail: choice.detail })
     navigate('/')
   }
 
@@ -406,7 +395,7 @@ export function PlanScreen() {
       <ul className="mt-6 space-y-4">
         {saved.map((item) => {
           const institution = institutions.find((entry) => entry.id === item.institutionId)
-          const closed = isClosed(item.closingDate ?? institution?.closingDate ?? null, TODAY)
+          const closed = isClosed(item.closingDate ?? institution?.closingDate ?? null, todayISO())
           return (
             <li key={item.id} className="rounded-[var(--radius-block)] bg-navy-raised p-4">
               <h2 className="text-lg font-bold">{item.name}</h2>

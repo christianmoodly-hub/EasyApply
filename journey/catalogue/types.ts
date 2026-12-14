@@ -1,12 +1,17 @@
+import type { CareerDomain } from '../questionnaires/domains'
 import type { AdmissionPath } from './paths'
 
 export type InstitutionType = 'university' | 'university-of-technology' | 'tvet' | 'distance'
 
 export type LateApplication = 'open' | 'closed' | 'not-published'
 
-export type QualificationLevel = 'higher-certificate' | 'diploma' | 'bachelor'
+export type QualificationLevel = 'higher-certificate' | 'diploma' | 'bachelor' | 'national-certificate'
 
-export type ScoringMethod = 'uj' | 'tut' | 'unisa' | 'unchecked'
+export type ScoringMethod = 'uj' | 'tut' | 'unisa' | 'unchecked' | 'ncv' | 'report191'
+
+export type LocationPin = 'town' | 'published'
+
+export type MinimumBand = 'bachelor' | 'diploma' | 'higher-certificate' | 'grade-9' | 'nsc'
 
 export type Campus = {
   id: string
@@ -15,6 +20,7 @@ export type Campus = {
   province: string
   latitude: number | null
   longitude: number | null
+  pin: LocationPin | null
 }
 
 export type Institution = {
@@ -40,6 +46,8 @@ export type Programme = {
   level: QualificationLevel
   field: string
   occupationCodes: string[]
+  careerIds: string[]
+  rulesId: string | null
   scoringMethod: ScoringMethod
   paths: AdmissionPath[]
   extraTests: string[]
@@ -47,6 +55,25 @@ export type Programme = {
   sourceUrl: string
   verifiedOn: string
   documentsNote: string
+}
+
+export type Career = {
+  id: string
+  name: string
+  minimumBand: MinimumBand
+  field: CareerDomain
+  summary: string
+  sourceUrl: string
+  verifiedOn: string
+}
+
+export type AdmissionRule = {
+  id: string
+  scoringMethod: ScoringMethod
+  paths: AdmissionPath[]
+  sourceUrl: string
+  verifiedOn: string
+  note: string
 }
 
 export type Bursary = {
@@ -60,4 +87,6 @@ export type Bursary = {
   sourceUrl: string
   verifiedOn: string
   applicationUrl: string
+  /** Empty means the bursary is national. */
+  provinces: string[]
 }

@@ -9,6 +9,7 @@
     "test": "vitest run journey functions/parseStatement.test.ts",
     "test:rules": "firebase emulators:exec --only firestore,storage --project demo-easyapply \"vitest run tests/rules.test.ts\"",
     "catalogue:check": "vite-node scripts/import-catalogue.ts",
+    "catalogue:refresh": "vite-node scripts/refresh-catalogue.ts",
     "deploy": "npm run build && firebase deploy --only hosting,firestore:rules,storage"
   },
   "dependencies": {

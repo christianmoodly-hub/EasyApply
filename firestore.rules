@@ -34,6 +34,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /careers/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     match /occupations/{id} {
       allow read: if true;
       allow write: if false;

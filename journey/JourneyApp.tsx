@@ -2,10 +2,12 @@ import { useEffect } from 'react'
 import { Link, Route, Routes } from 'react-router-dom'
 
 import { AboutScreen, FundingScreen, PassScreen, PlacesScreen, PlanScreen, ResultsScreen, ShortlistScreen } from './screens/LaterScreens'
+import { OptionsScreen } from './screens/OptionsScreen'
 import { AccountScreen, ConsentScreen, MarksScreen, StageScreen, StartScreen } from './screens/StartScreens'
 import { JourneyFrame } from './ui'
 
 const LINKS = [
+  ['/journey/options', 'Options'],
   ['/journey/pass', 'Pass'],
   ['/journey/results', 'Courses'],
   ['/journey/about', 'About you'],
@@ -36,6 +38,7 @@ export default function JourneyApp() {
         <Route path="stage" element={<StageScreen />} />
         <Route path="marks" element={<MarksScreen />} />
         <Route path="pass" element={<PassScreen />} />
+        <Route path="options" element={<OptionsScreen />} />
         <Route path="results" element={<ResultsScreen />} />
         <Route path="about" element={<AboutScreen />} />
         <Route path="shortlist" element={<ShortlistScreen />} />

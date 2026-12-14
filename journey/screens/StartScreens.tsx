@@ -257,7 +257,7 @@ export function MarksScreen() {
           kind: spec.kind,
           provisional: spec.provisional,
           subjects,
-          statementName: profile.marks?.statementName,
+          ...(profile.marks?.statementName ? { statementName: profile.marks.statementName } : {}),
           updatedAt: new Date().toISOString(),
         },
       })
