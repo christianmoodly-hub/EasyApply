@@ -27,8 +27,9 @@ function isAllowedStatement(contentType, path) {
 
 function statementSizeBytes(meta, buffer) {
   const fromMeta = Number(meta?.size)
-  if (Number.isFinite(fromMeta) && fromMeta >= 0) return fromMeta
-  return buffer ? buffer.length : 0
+  const fromBuffer = buffer ? buffer.length : 0
+  if (Number.isFinite(fromMeta) && fromMeta >= 0) return Math.max(fromMeta, fromBuffer)
+  return fromBuffer
 }
 
 function johannesburgDay(now = new Date()) {
