@@ -1,8 +1,8 @@
 import React, { useEffect, useId, useState } from 'react'
 
 import { useCart } from '../cart/CartContext'
+import { lineNeedsFiles } from '../cart/lineNeedsFiles'
 import { formatRand, getPackage } from '../data/packages'
-import { lineNeedsFiles, placeOrder } from '../lib/orders'
 
 export function CartDrawer({ phoneDisplay }: { phoneDisplay: string }) {
   const { lines, total, isCartOpen, closeCart, openForm, removeLine, clearCart } = useCart()
@@ -31,6 +31,7 @@ export function CartDrawer({ phoneDisplay }: { phoneDisplay: string }) {
     setError('')
     setSubmitting(true)
     try {
+      const { placeOrder } = await import('../lib/orders')
       const id = await placeOrder(lines)
       clearCart()
       setOrderId(id)

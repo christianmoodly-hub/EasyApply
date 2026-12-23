@@ -29,6 +29,7 @@ exports.deleteAccount = onCall(async (request) => {
     }
   }
   batch.delete(db.collection('users').doc(uid))
+  batch.delete(db.collection('statementReadLimits').doc(uid))
   await batch.commit()
   const bucket = getStorage().bucket()
   await deletePrefix(bucket, `orders/${uid}/`)

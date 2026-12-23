@@ -30,10 +30,7 @@ function safeName(name: string) {
   return cleaned.slice(-80) || 'document'
 }
 
-export function lineNeedsFiles(line: CartLine) {
-  const pkg = getPackage(line.packageId)
-  return pkg.uploads.some((upload) => upload.required && !line.files.some((file) => file.uploadId === upload.id))
-}
+export { lineNeedsFiles } from '../cart/lineNeedsFiles'
 
 export async function placeOrder(lines: CartLine[]) {
   if (lines.length === 0) throw new Error('Your cart is empty.')
