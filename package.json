@@ -4,11 +4,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:emulator": "vite --mode emulator",
+    "emulators": "firebase emulators:start --only auth,firestore,storage,functions --project demo-easyapply",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run journey functions/parseStatement.test.ts",
     "test:rules": "firebase emulators:exec --only firestore,storage --project demo-easyapply \"vitest run tests/rules.test.ts\"",
     "catalogue:check": "vite-node scripts/import-catalogue.ts",
+    "catalogue:import": "vite-node scripts/import-catalogue.ts --import",
+    "catalogue:import:emulator": "vite-node scripts/import-catalogue.ts --import --emulator",
     "catalogue:refresh": "vite-node scripts/refresh-catalogue.ts",
     "deploy": "npm run build && firebase deploy --only hosting,firestore:rules,storage"
   },
@@ -25,9 +29,11 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "firebase-admin": "^13.10.0",
+    "firebase-tools": "^16.0.1",
     "tailwindcss": "^4.1.17",
     "typescript": "^5.9.3",
     "vite": "^7.2.4",
+    "vite-node": "^6.0.0",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
