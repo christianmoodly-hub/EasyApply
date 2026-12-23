@@ -302,8 +302,13 @@ export function MarksScreen() {
         setHydrated(true)
       }
       setMessage(draft.note || 'Check every subject and mark, then save.')
-    } catch {
-      setMessage('We could not read that file. You can still type your marks, then save.')
+    } catch (err) {
+      const text = err instanceof Error ? err.message : ''
+      setMessage(
+        text.includes("You've used today's limit")
+          ? "You've used today's limit. You can still type your marks."
+          : 'We could not read that file. You can still type your marks, then save.',
+      )
     } finally {
       setReading(false)
     }

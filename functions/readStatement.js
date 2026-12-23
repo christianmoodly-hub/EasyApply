@@ -1,9 +1,15 @@
 const { HttpsError } = require('firebase-functions/v2/https')
+const { getFirestore } = require('firebase-admin/firestore')
 const { getStorage } = require('firebase-admin/storage')
 const vision = require('@google-cloud/vision')
 const pdfParse = require('pdf-parse')
 
 const { parseStatementText } = require('./parseStatement')
+
+const MAX_STATEMENT_BYTES = 10 * 1024 * 1024
+const DAILY_READ_LIMIT = 5
+const LIMIT_MESSAGE = "You've used today's limit. You can still type your marks."
+const LIMIT_COLLECTION = 'statementReadLimits'
 
 function isPdf(contentType, path) {
   return String(contentType || '').includes('pdf') || String(path || '').toLowerCase().endsWith('.pdf')
@@ -13,6 +19,49 @@ function isImage(contentType, path) {
   const type = String(contentType || '').toLowerCase()
   if (type.startsWith('image/')) return true
   return /\.(jpe?g|png|webp|gif|bmp|tiff?)$/i.test(path || '')
+}
+
+function isAllowedStatement(contentType, path) {
+  return isPdf(contentType, path) || isImage(contentType, path)
+}
+
+function statementSizeBytes(meta, buffer) {
+  const fromMeta = Number(meta?.size)
+  if (Number.isFinite(fromMeta) && fromMeta >= 0) return fromMeta
+  return buffer ? buffer.length : 0
+}
+
+function johannesburgDay(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Johannesburg',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+}
+
+/**
+ * Count one statement read for this user on the Johannesburg calendar day.
+ * The counter lives at statementReadLimits/{uid}, which clients cannot write.
+ *
+ * @param {FirebaseFirestore.Firestore} db
+ * @param {string} uid
+ * @param {Date} [now]
+ */
+async function consumeDailyRead(db, uid, now = new Date()) {
+  const ref = db.collection(LIMIT_COLLECTION).doc(uid)
+  const day = johannesburgDay(now)
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const data = snap.exists ? snap.data() || {} : {}
+    const count = data.day === day ? Number(data.count) || 0 : 0
+    if (count >= DAILY_READ_LIMIT) {
+      const error = new Error(LIMIT_MESSAGE)
+      error.code = 'resource-exhausted'
+      throw error
+    }
+    tx.set(ref, { day, count: count + 1 })
+  })
 }
 
 async function textFromImage(buffer) {
@@ -90,7 +139,26 @@ async function readStatementHandler(request) {
 
   const [meta] = await file.getMetadata()
   const contentType = meta.contentType || ''
+  if (statementSizeBytes(meta) > MAX_STATEMENT_BYTES) {
+    throw new HttpsError('invalid-argument', 'That file is larger than 10 MB. You can still type your marks.')
+  }
+  if (!isAllowedStatement(contentType, storagePath)) {
+    throw new HttpsError('invalid-argument', 'Use a PDF or a photo of your statement.')
+  }
+
   const [buffer] = await file.download()
+  if (statementSizeBytes(meta, buffer) > MAX_STATEMENT_BYTES) {
+    throw new HttpsError('invalid-argument', 'That file is larger than 10 MB. You can still type your marks.')
+  }
+
+  try {
+    await consumeDailyRead(getFirestore(), uid)
+  } catch (error) {
+    if (error && error.code === 'resource-exhausted') {
+      throw new HttpsError('resource-exhausted', LIMIT_MESSAGE)
+    }
+    throw error
+  }
 
   let text = ''
   try {
@@ -122,4 +190,14 @@ async function readStatementHandler(request) {
   return parseStatementText(text)
 }
 
-module.exports = { readStatementHandler }
+module.exports = {
+  readStatementHandler,
+  consumeDailyRead,
+  isAllowedStatement,
+  statementSizeBytes,
+  johannesburgDay,
+  MAX_STATEMENT_BYTES,
+  DAILY_READ_LIMIT,
+  LIMIT_MESSAGE,
+  LIMIT_COLLECTION,
+}

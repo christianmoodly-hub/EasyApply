@@ -58,6 +58,18 @@ describe('security rules', () => {
     await assertFails(getDoc(doc(bob, 'orders/order-1')))
   })
 
+  it('denies client access to the statement read counter', async () => {
+    const alice = testEnv.authenticatedContext('alice').firestore()
+    const counter = doc(alice, 'statementReadLimits/alice')
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'statementReadLimits/alice'), { day: '2026-12-23', count: 1 })
+    })
+    await assertFails(getDoc(counter))
+    await assertFails(setDoc(counter, { day: '2026-12-23', count: 0 }))
+    const outsider = testEnv.unauthenticatedContext().firestore()
+    await assertFails(getDoc(doc(outsider, 'statementReadLimits/alice')))
+  })
+
   it('stores a learner file only under their own id', async () => {
     const alice = testEnv.authenticatedContext('alice').storage()
     await assertSucceeds(uploadString(ref(alice, 'users/alice/statements/results.pdf'), 'pdf', 'raw', { contentType: 'application/pdf' }))
