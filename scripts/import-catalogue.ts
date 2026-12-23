@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+
+import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app'
+import { getFirestore } from 'firebase-admin/firestore'
 
 import { readCatalogue } from '../journey/catalogue/sheet'
 
@@ -30,70 +31,36 @@ if (!process.argv.includes('--import')) {
 
 const projectId = JSON.parse(readFileSync(new URL('../.firebaserc', import.meta.url), 'utf8')).projects.default as string
 
-function firestoreValue(value: unknown): Record<string, unknown> {
-  if (value == null) return { nullValue: null }
-  if (typeof value === 'string') return { stringValue: value }
-  if (typeof value === 'boolean') return { booleanValue: value }
-  if (typeof value === 'number') return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value }
-  if (Array.isArray(value)) return { arrayValue: { values: value.map((item) => firestoreValue(item)) } }
-  if (typeof value === 'object') {
-    const fields: Record<string, unknown> = {}
-    for (const [key, entry] of Object.entries(value)) fields[key] = firestoreValue(entry)
-    return { mapValue: { fields } }
+async function publishCatalogue() {
+  if (!getApps().length) {
+    initializeApp({
+      credential: applicationDefault(),
+      projectId,
+    })
   }
-  throw new Error('Cannot store this catalogue value.')
-}
 
-function documentFields(value: object) {
-  const encoded = firestoreValue(value)
-  return (encoded.mapValue as { fields: Record<string, unknown> }).fields
-}
-
-async function publishWithCli() {
-  const configPath = join(homedir(), '.config', 'configstore', 'firebase-tools.json')
-  const stored = JSON.parse(readFileSync(configPath, 'utf8')) as { tokens?: { access_token?: string; expires_at?: number } }
-  const token = stored.tokens?.access_token
-  if (!token || (stored.tokens?.expires_at ?? 0) < Date.now()) {
-    console.error('The Firebase sign-in has expired. Run firebase login, then import again.')
-    process.exit(1)
-  }
+  const db = getFirestore()
   const writes = [
     ...catalogue.institutions.map((item) => ({ collection: 'institutions', id: item.id, data: item })),
     ...catalogue.programmes.map((item) => ({ collection: 'programmes', id: item.id, data: item })),
     ...catalogue.bursaries.map((item) => ({ collection: 'bursaries', id: item.id, data: item })),
     ...catalogue.careers.map((item) => ({ collection: 'careers', id: item.id, data: item })),
   ]
+
   for (let index = 0; index < writes.length; index += 400) {
-    const batch = writes.slice(index, index + 400)
-    const response = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:commit`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        writes: batch.map((item) => ({
-          update: {
-            name: `projects/${projectId}/databases/(default)/documents/${item.collection}/${item.id}`,
-            fields: documentFields(item.data),
-          },
-        })),
-      }),
-    })
-    if (!response.ok) {
-      console.error(`Import failed (${response.status}).`)
-      process.exit(1)
+    const batch = db.batch()
+    for (const item of writes.slice(index, index + 400)) {
+      batch.set(db.collection(item.collection).doc(item.id), item.data)
     }
+    await batch.commit()
   }
   console.log('Imported.')
 }
 
 try {
-  const admin = await import('firebase-admin')
-  if (!admin.apps.length) admin.initializeApp()
-  const db = admin.firestore()
-  for (const institution of catalogue.institutions) await db.collection('institutions').doc(institution.id).set(institution)
-  for (const programme of catalogue.programmes) await db.collection('programmes').doc(programme.id).set(programme)
-  for (const bursary of catalogue.bursaries) await db.collection('bursaries').doc(bursary.id).set(bursary)
-  for (const career of catalogue.careers) await db.collection('careers').doc(career.id).set(career)
-  console.log('Imported.')
-} catch {
-  await publishWithCli()
+  await publishCatalogue()
+} catch (error) {
+  console.error('Import failed. Sign in with gcloud auth application-default login, or set GOOGLE_APPLICATION_CREDENTIALS to a service-account JSON path.')
+  console.error(error instanceof Error ? error.message : error)
+  process.exit(1)
 }
