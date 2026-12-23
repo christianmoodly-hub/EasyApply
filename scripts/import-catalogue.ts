@@ -29,14 +29,17 @@ if (!process.argv.includes('--import')) {
   process.exit(0)
 }
 
-const projectId = JSON.parse(readFileSync(new URL('../.firebaserc', import.meta.url), 'utf8')).projects.default as string
+const useEmulator = process.argv.includes('--emulator') || Boolean(process.env.FIRESTORE_EMULATOR_HOST)
+if (useEmulator && !process.env.FIRESTORE_EMULATOR_HOST) {
+  process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+}
+const projectId = useEmulator
+  ? 'demo-easyapply'
+  : (JSON.parse(readFileSync(new URL('../.firebaserc', import.meta.url), 'utf8')).projects.default as string)
 
 async function publishCatalogue() {
   if (!getApps().length) {
-    initializeApp({
-      credential: applicationDefault(),
-      projectId,
-    })
+    initializeApp(useEmulator ? { projectId } : { credential: applicationDefault(), projectId })
   }
 
   const db = getFirestore()
@@ -60,7 +63,11 @@ async function publishCatalogue() {
 try {
   await publishCatalogue()
 } catch (error) {
-  console.error('Import failed. Sign in with gcloud auth application-default login, or set GOOGLE_APPLICATION_CREDENTIALS to a service-account JSON path.')
+  console.error(
+    useEmulator
+      ? 'Import failed. Start the Firestore emulator, then run the emulator catalogue import again.'
+      : 'Import failed. Sign in with gcloud auth application-default login, or set GOOGLE_APPLICATION_CREDENTIALS to a service-account JSON path.',
+  )
   console.error(error instanceof Error ? error.message : error)
   process.exit(1)
 }
